@@ -1,0 +1,10 @@
+{
+  "name": "Culinary Wheel",
+  "description": "An interactive random food picker and local restaurant selector featuring custom lists, diet choices, Google authentication, and smooth spin wheel animations.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

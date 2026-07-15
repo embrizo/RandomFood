@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User preferences and authentication mapping",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique identifier of the user"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the user"
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user"
+        },
+        "avatar": {
+          "type": "string",
+          "description": "URL of the user profile photo"
+        },
+        "dietFilters": {
+          "type": "array",
+          "description": "Selected dietary filters (vegan, vegetarian, halal, gluten-free, dairy-free)"
+        },
+        "isBanned": {
+          "type": "boolean",
+          "description": "Indicates if the user has been banned/blocked"
+        },
+        "role": {
+          "type": "string",
+          "description": "The user role (admin, user)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when user profile was created"
+        }
+      },
+      "required": ["uid", "name", "email", "dietFilters"]
+    },
+    "CustomFoodItem": {
+      "title": "Custom Food Item",
+      "description": "A custom food entry mapped to a user, split by Category (meal vs restaurant)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the custom item"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the owner"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the food item or restaurant"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["meal", "restaurant"],
+          "description": "Category of custom entry"
+        },
+        "dietTags": {
+          "type": "array",
+          "description": "Dietary tags selected"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Custom comments or description"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when added"
+        }
+      },
+      "required": ["id", "userId", "name", "category", "dietTags"]
+    },
+    "Favorite": {
+      "title": "Favorite Highlight",
+      "description": "A saved bookmarked meal or restaurant item",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the bookmark"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the owner"
+        },
+        "itemName": {
+          "type": "string",
+          "description": "Name of the meal or restaurant"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["meal", "restaurant"],
+          "description": "Item category"
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when favorited"
+        }
+      },
+      "required": ["id", "userId", "itemName", "type", "savedAt"]
+    },
+    "HistoryEntry": {
+      "title": "History Picker Log",
+      "description": "A past picked item from the wheel",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique log entry ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who spun"
+        },
+        "itemName": {
+          "type": "string",
+          "description": "Name of the selected food"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["meal", "restaurant"],
+          "description": "Category of wheel outcome"
+        },
+        "pickedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when spun"
+        }
+      },
+      "required": ["id", "userId", "itemName", "type", "pickedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Holds individual user setting preferences and accounts"
+    },
+    "/users/{userId}/customFoodItems/{itemId}": {
+      "schema": "CustomFoodItem",
+      "description": "Custom food items curated by the active user"
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": "Favorite",
+      "description": "Bookmarks of picked items stored per user"
+    },
+    "/users/{userId}/history/{histId}": {
+      "schema": "HistoryEntry",
+      "description": "User spin wheel selection history"
+    }
+  }
+}

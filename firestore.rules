@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net: Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.get('email', '') == '3mbr1z0@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNotBanned(userId) {
+      return !exists(/databases/$(database)/documents/users/$(userId)) || 
+             get(/databases/$(database)/documents/users/$(userId)).data.get('isBanned', false) != true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Custom Validation Helpers (supporting complete creation and partial setting/merge)
+    function isValidUser(data) {
+      return (!('uid' in data) || (data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 250)) &&
+             (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 1000)) &&
+             (!('isBanned' in data) || (data.isBanned is bool)) &&
+             (!('role' in data) || (data.role is string && data.role.size() <= 64)) &&
+             (!('dietFilters' in data) || (data.dietFilters is list && data.dietFilters.size() <= 10));
+    }
+
+    function isValidCustomFoodItem(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('userId' in data) || (data.userId is string && data.userId == request.auth.uid)) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+             (!('category' in data) || (data.category == 'meal' || data.category == 'restaurant')) &&
+             (!('dietTags' in data) || (data.dietTags is list && data.dietTags.size() <= 10)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
+    function isValidFavorite(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('userId' in data) || (data.userId is string && data.userId == request.auth.uid)) &&
+             (!('itemName' in data) || (data.itemName is string && data.itemName.size() <= 200)) &&
+             (!('type' in data) || (data.type == 'meal' || data.type == 'restaurant'));
+    }
+
+    function isValidHistoryEntry(data) {
+      return (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('userId' in data) || (data.userId is string && data.userId == request.auth.uid)) &&
+             (!('itemName' in data) || (data.itemName is string && data.itemName.size() <= 200)) &&
+             (!('type' in data) || (data.type == 'meal' || data.type == 'restaurant'));
+    }
+
+    // Collection Route Handlers
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && !('isBanned' in incoming()) && !('role' in incoming());
+      allow update: if (isOwner(userId) && isNotBanned(userId) && isValidUser(incoming()) && !('isBanned' in incoming()) && !('role' in incoming())) || isAdmin();
+
+      // Custom Subcollections isolated under the user's document
+      match /customFoodItems/{itemId} {
+        allow list, get: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
+        allow create: if isOwner(userId) && isNotBanned(userId) && isValidId(itemId) && isValidCustomFoodItem(incoming());
+        allow update: if isOwner(userId) && isNotBanned(userId) && isValidId(itemId) && isValidCustomFoodItem(incoming()) && (
+          // Standard update: only modify name, category, dietTags, notes
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'dietTags', 'notes'])
+        );
+        allow delete: if isOwner(userId) && isNotBanned(userId);
+      }
+
+      match /favorites/{favId} {
+        allow list, get: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
+        allow create, update: if isOwner(userId) && isNotBanned(userId) && isValidId(favId) && isValidFavorite(incoming());
+        allow delete: if isOwner(userId) && isNotBanned(userId);
+      }
+
+      match /history/{histId} {
+        allow list: if (isOwner(userId) && isNotBanned(userId)) || isAdmin();
+        allow create: if isOwner(userId) && isNotBanned(userId) && isValidId(histId) && isValidHistoryEntry(incoming());
+        allow delete: if isOwner(userId) && isNotBanned(userId);
+      }
+    }
+  }
+}
